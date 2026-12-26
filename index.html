@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft · 方块世界</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='10' y='10' width='80' height='80' rx='18' fill='%235aa234'/><rect x='10' y='10' width='80' height='26' rx='14' fill='%237cc24a'/><text x='50' y='68' font-size='44' text-anchor='middle'>💎</text></svg>">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh; color: #fff; overflow-x: hidden;
+    background: linear-gradient(135deg, #1b2a4a 0%, #2d4a6b 35%, #3f6b52 70%, #2d5a44 100%);
+    background-size: 300% 300%;
+    animation: bgFlow 18s ease infinite;
+  }
+  @keyframes bgFlow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+  /* 漂浮背景光斑 */
+  .blob { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .4; z-index: 0; pointer-events: none; animation: drift 14s ease-in-out infinite; }
+  .blob.b1 { width: 340px; height: 340px; background: #6db9ff; top: -80px; left: -60px; }
+  .blob.b2 { width: 300px; height: 300px; background: #8f7bff; bottom: -60px; right: -40px; animation-delay: -4s; }
+  .blob.b3 { width: 260px; height: 260px; background: #7ee787; top: 40%; left: 60%; animation-delay: -8s; }
+  @keyframes drift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(30px,-30px) scale(1.1); } }
+
+  /* ===== 顶部导航（液态玻璃） ===== */
+  .topnav {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 22px;
+    background: rgba(255,255,255,.1);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: 0 8px 30px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .topnav .logo { font-weight: 900; font-size: 18px; color: #7ee787; white-space: nowrap; }
+  .search-box { flex: 1; min-width: 160px; max-width: 420px; position: relative; }
+  .search-box input {
+    width: 100%; padding: 11px 16px 11px 40px; border-radius: 14px; font-size: 14px; color: #fff;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); outline: none;
+  }
+  .search-box input::placeholder { color: #c3d2da; }
+  .search-box .s-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .nav-links a { padding: 9px 14px; border-radius: 12px; color: #e6eef2; text-decoration: none; font-size: 14px; }
+  .nav-links a:hover { background: rgba(255,255,255,.14); }
+  .nav-user { margin-left: 10px; font-size: 13px; color: #d7e6d9; white-space: nowrap; }
+
+  /* ===== 首屏 ===== */
+  .hero {
+    min-height: calc(100vh - 60px); position: relative; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden; text-align: center; padding: 20px;
+  }
+  .cloud { position: absolute; background: rgba(255,255,255,.16); border-radius: 6px; animation: drift 10s ease-in-out infinite; }
+  .c1 { width: 160px; height: 40px; top: 18%; left: 12%; }
+  .c2 { width: 220px; height: 50px; top: 30%; right: 10%; animation-delay: -3s; }
+  .c3 { width: 130px; height: 34px; bottom: 22%; left: 20%; animation-delay: -6s; }
+
+  .hero-title {
+    font-size: clamp(34px, 8vw, 72px); font-weight: 900; letter-spacing: 4px;
+    text-shadow: 0 6px 0 #1a2a1a, 0 12px 30px rgba(0,0,0,.4);
+    opacity: 0; transform: translateY(30px);
+    animation: titleIn 1.6s ease .3s forwards;
+  }
+  .hero-title .mc { color: #7ee787; }
+  .hero-sub { margin-top: 18px; font-size: clamp(14px, 3vw, 20px); color: #d7e6d9; opacity: 0; animation: fadeIn 1.6s ease 1.1s forwards; }
+  .hero-sub2 { margin-top: 8px; font-size: clamp(12px, 2.4vw, 15px); color: #b9d4c2; opacity: 0; animation: fadeIn 1.6s ease 1.4s forwards; }
+  .hero-btn {
+    margin-top: 36px; padding: 15px 42px; border: none; border-radius: 16px; cursor: pointer;
+    font-size: 17px; font-weight: 700; color: #10241a;
+    background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(126,231,135,.9));
+    box-shadow: 0 10px 24px rgba(70,180,100,.4), inset 0 2px 0 rgba(255,255,255,.6);
+    opacity: 0; animation: fadeIn 1.6s ease 1.6s forwards;
+  }
+  .bounce { animation: bounce 1.8s ease-in-out infinite; }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+  @keyframes titleIn { to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { to { opacity: 1; } }
+  .scroll-hint { position: absolute; bottom: 24px; font-size: 13px; color: #cfe0d2; animation: bounce 1.8s infinite; }
+
+  /* ===== 通用区块 ===== */
+  section { max-width: 1000px; margin: 0 auto; padding: 70px 22px; position: relative; z-index: 1; }
+  .sec-title { font-size: clamp(24px, 5vw, 36px); font-weight: 700; margin-bottom: 14px; }
+  .sec-desc { color: #c9d9e0; font-size: 15px; line-height: 1.8; max-width: 640px; }
+
+  .reveal { opacity: 0; transform: translateY(40px); transition: opacity .8s ease, transform .8s ease; }
+  .reveal.on { opacity: 1; transform: none; }
+
+  /* ===== 液态玻璃卡片 ===== */
+  .glass-card {
+    background: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,.06));
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 26px;
+    box-shadow: 0 20px 50px rgba(40,70,110,.25), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 30px; }
+  .card { padding: 26px 22px; }
+  .card .icon { font-size: 34px; margin-bottom: 12px; }
+  .card h3 { font-size: 18px; margin-bottom: 8px; }
+  .card p { font-size: 13px; color: #c9d9e0; line-height: 1.7; }
+
+  /* ===== 产品介绍：大方块 ===== */
+  .product-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: center; margin-top: 30px; }
+  @media (max-width: 760px) { .product-wrap { grid-template-columns: 1fr; } }
+  .cube-stage {
+    display: flex; align-items: center; justify-content: center; padding: 40px 20px;
+    min-height: 320px;
+  }
+  /* 3D 大方块 */
+  .cube-scene { perspective: 900px; width: 180px; height: 180px; cursor: pointer; }
+  .cube {
+    width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+    transform: rotateX(-22deg) rotateY(32deg);
+    animation: cubeIdle 6s ease-in-out infinite;
+  }
+  @keyframes cubeIdle { 0%,100% { transform: rotateX(-22deg) rotateY(32deg); } 50% { transform: rotateX(-22deg) rotateY(52deg); } }
+  .cube.shake { animation: cubeShake .5s ease; }
+  @keyframes cubeShake {
+    0%,100% { transform: rotateX(-22deg) rotateY(32deg) translate(0,0); }
+    20% { transform: rotateX(-22deg) rotateY(32deg) translate(-8px,4px) rotateZ(-4deg); }
+    40% { transform: rotateX(-22deg) rotateY(32deg) translate(8px,-4px) rotateZ(4deg); }
+    60% { transform: rotateX(-22deg) rotateY(32deg) translate(-6px,-3px) rotateZ(-3deg); }
+    80% { transform: rotateX(-22deg) rotateY(32deg) translate(6px,3px) rotateZ(3deg); }
+  }
+  .face {
+    position: absolute; width: 180px; height: 180px;
+    border: 2px solid rgba(60,40,20,.35); border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 40px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.25);
+  }
+  /* 草方块顶面：鲜草绿 */
+  .face.f1, .face.f2 {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 8px, transparent 8px 16px),
+      linear-gradient(135deg, #7cc24a, #5aa234);
+  }
+  /* 侧面：泥土棕 + 顶部一条草皮 */
+  .face.f3, .face.f4, .face.f5, .face.f6 {
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 10px, transparent 10px 22px),
+      linear-gradient(180deg, #7cc24a 0 26%, #8a5a34 26% 100%);
+  }
+  .face.f1 { transform: translateZ(90px); }
+  .face.f2 { transform: rotateY(180deg) translateZ(90px); }
+  .face.f3 { transform: rotateY(90deg) translateZ(90px); }
+  .face.f4 { transform: rotateY(-90deg) translateZ(90px); }
+  .face.f5 { transform: rotateX(90deg) translateZ(90px); }
+  .face.f6 { transform: rotateX(-90deg) translateZ(90px); }
+  .cube-tip { margin-top: 18px; text-align: center; font-size: 13px; color: #c9d9e0; }
+
+  .brand-bar { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 26px 0; }
+  .brand { padding: 12px 22px; border-radius: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); font-size: 14px; color: #e6eef2; }
+  .auth-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+  .auth-btn { padding: 14px 36px; border-radius: 16px; border: none; cursor: pointer; font-size: 15px; font-weight: 600; }
+  .auth-btn.primary { background: linear-gradient(180deg,#8fe99a,#57c46e); color: #10241a; }
+  .auth-btn.ghost { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: #fff; }
+
+  /* ===== 下载区块 ===== */
+  .download { text-align: center; }
+  .download-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 880px; margin: 30px auto 0; }
+  @media (max-width: 760px) { .download-grid { grid-template-columns: 1fr; } }
+  .download-box { padding: 34px 26px; }
+  .download-box h3 { font-size: 20px; margin-bottom: 10px; }
+  .download-box p { color: #c9d9e0; font-size: 13px; margin-bottom: 22px; }
+  .dl-btn {
+    display: inline-block; padding: 16px 46px; border-radius: 16px; text-decoration: none;
+    font-size: 17px; font-weight: 700; color: #10241a; cursor: pointer; border: none;
+    background: linear-gradient(180deg,#8fe99a,#57c46e);
+    box-shadow: 0 12px 28px rgba(70,180,100,.4);
+  }
+  .dl-btn.locked { background: rgba(255,255,255,.14); color: #d7e6d9; box-shadow: none; }
+  .dl-note { margin-top: 16px; font-size: 12px; color: #9db4bd; }
+
+  footer { text-align: center; padding: 30px; font-size: 12px; color: #9db4bd; position: relative; z-index: 1; }
+
+  /* ===== 登录 / 注册弹窗（液态玻璃） ===== */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(8,14,24,.55); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; z-index: 60; padding: 20px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 360px; border-radius: 26px; padding: 28px 24px;
+    background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.07));
+    border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: 0 24px 60px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .modal h3 { font-size: 20px; margin-bottom: 18px; text-align: center; }
+  .modal .field { margin-bottom: 14px; }
+  .modal label { display: block; font-size: 13px; color: #d7e6d9; margin-bottom: 6px; }
+  .modal input {
+    width: 100%; padding: 12px 14px; border-radius: 14px; font-size: 15px; color: #fff;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); outline: none;
+  }
+  .modal input:focus { border-color: #7ee787; }
+  .modal .m-actions { display: flex; gap: 12px; margin-top: 20px; }
+  .modal .m-actions button { flex: 1; padding: 13px; border-radius: 14px; border: none; cursor: pointer; font-size: 15px; font-weight: 600; }
+  .m-primary { background: linear-gradient(180deg,#8fe99a,#57c46e); color: #10241a; }
+  .m-ghost { background: transparent; border: 1px solid rgba(255,255,255,.25) !important; color: #fff; }
+  .m-tip { margin-top: 12px; text-align: center; font-size: 12px; color: #9db4bd; min-height: 16px; }
+
+  .search-tip { margin-top: 8px; font-size: 12px; color: #9db4bd; }
+
+  /* ===== 论坛 ===== */
+  .forum-box { margin-top: 26px; padding: 24px; }
+  .forum-top { display: flex; gap: 12px; flex-wrap: wrap; }
+  .forum-top input {
+    flex: 1; min-width: 160px; padding: 12px 14px; border-radius: 14px; font-size: 14px; color: #fff;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); outline: none;
+  }
+  .forum-top input:focus { border-color: #7ee787; }
+  .post-form { margin-top: 16px; display: grid; gap: 12px; }
+  .post-form input, .post-form textarea {
+    width: 100%; padding: 12px 14px; border-radius: 14px; font-size: 14px; color: #fff;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); outline: none;
+    font-family: inherit; resize: vertical;
+  }
+  .post-form textarea { min-height: 80px; }
+  .post-form button {
+    justify-self: start; padding: 12px 28px; border-radius: 14px; border: none; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: #10241a; background: linear-gradient(180deg,#8fe99a,#57c46e);
+  }
+  .post-list { margin-top: 20px; display: grid; gap: 14px; }
+  .post { padding: 18px 20px; border-radius: 18px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); }
+  .post .p-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .post .p-title { font-size: 16px; font-weight: 600; }
+  .post .p-meta { font-size: 12px; color: #9db4bd; }
+  .post .p-body { margin-top: 8px; font-size: 14px; color: #d7e6d9; line-height: 1.7; }
+  .post .p-tags { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .post .p-tags span { font-size: 12px; padding: 4px 10px; border-radius: 10px; background: rgba(126,231,135,.15); color: #7ee787; }
+  .forum-empty { text-align: center; color: #9db4bd; font-size: 13px; padding: 20px 0; }
+</style>
+</head>
+<body>
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+
+  <!-- ===== 顶部导航 ===== -->
+  <nav class="topnav">
+    <div class="logo">💎 我的世界</div>
+    <div class="search-box">
+      <span class="s-icon">🔍</span>
+      <input type="text" id="search-input" placeholder="搜索玩法、生物、方块、攻略…" oninput="doSearch()">
+    </div>
+    <div class="nav-links">
+      <a href="#features">游戏玩法</a>
+      <a href="#product">产品介绍</a>
+      <a href="#brands">平台账号</a>
+      <a href="#forum">论坛讨论</a>
+      <a href="#download">下载</a>
+    </div>
+    <div class="nav-user" id="nav-user">未登录</div>
+  </nav>
+
+  <!-- ===== 首屏 ===== -->
+  <header class="hero">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <h1 class="hero-title bounce"><span class="mc">Minecraft</span> 我的世界</h1>
+    <p class="hero-sub">从一个方块开始，建造属于你的全世界</p>
+    <p class="hero-sub2">让我的世界成为人人都可以玩的游戏</p>
+    <button class="hero-btn bounce" onclick="document.getElementById('features').scrollIntoView()">开始探索</button>
+    <div class="scroll-hint">↓ 向下滑动浏览</div>
+  </header>
+
+  <!-- ===== 玩法介绍 ===== -->
+  <section id="features" class="reveal">
+    <h2 class="sec-title">游戏怎么玩</h2>
+    <p class="sec-desc">在方块组成的世界里，你可以自由挖掘、建造、探险，和朋友一起活下去。</p>
+    <div class="grid" id="card-grid">
+      <div class="card glass-card" data-key="挖矿 矿石 钻石 地下"><div class="icon">⛏️</div><h3>自由挖矿</h3><p>挖掘石头、矿石和钻石，地下世界藏着丰富的资源。</p></div>
+      <div class="card glass-card" data-key="建房 城堡 建筑 建造"><div class="icon">🏠</div><h3>建造家园</h3><p>从小木屋到城堡，想盖什么就盖什么，创意没有上限。</p></div>
+      <div class="card glass-card" data-key="驯养 动物 牛 羊 狗 马 生物"><div class="icon">🐾</div><h3>驯养生物</h3><p>养牛羊、喂狗狗、骑上马，和方块生物做朋友。</p></div>
+      <div class="card glass-card" data-key="战斗 怪物 剑 盔甲 冒险 夜晚"><div class="icon">⚔️</div><h3>冒险战斗</h3><p>夜晚会出现怪物，拿起剑和盔甲保护自己的家。</p></div>
+      <div class="card glass-card" data-key="合成 工作台 工具 武器 药水 制作"><div class="icon">🧪</div><h3>合成制作</h3><p>用工作台把材料合成工具、武器、食物和药水。</p></div>
+      <div class="card glass-card" data-key="联机 多人 朋友 服务器 世界"><div class="icon">🌍</div><h3>多人联机</h3><p>和朋友进入同一个世界，一起建房、一起探险。</p></div>
+      <div class="card glass-card" data-key="红石 电路 机关 机关门"><div class="icon">🔴</div><h3>红石电路</h3><p>用红石搭出机关、自动门和复杂的电路装置。</p></div>
+      <div class="card glass-card" data-key="附魔 装备 强化 经验"><div class="icon">✨</div><h3>附魔强化</h3><p>在附魔台给武器、工具和盔甲附上特殊能力。</p></div>
+      <div class="card glass-card" data-key="农场 种植 小麦 庄稼 食物"><div class="icon">🌾</div><h3>农田种植</h3><p>种地、收割小麦，养殖作物解决食物问题。</p></div>
+    </div>
+    <p class="search-tip" id="search-tip"></p>
+  </section>
+
+  <!-- ===== 产品介绍：大方块 ===== -->
+  <section id="product" class="reveal">
+    <h2 class="sec-title">介绍这个游戏产品</h2>
+    <p class="sec-desc">Minecraft 是一款由方块构成的开放世界游戏。点一点下面的大方块，它会摇一摇。</p>
+    <div class="product-wrap">
+      <div class="cube-stage glass-card">
+        <div class="cube-scene" onclick="shakeCube()" title="点我摇一摇">
+          <div class="cube" id="cube">
+            <div class="face f1">⛏️</div>
+            <div class="face f2">🏠</div>
+            <div class="face f3">🐾</div>
+            <div class="face f4">⚔️</div>
+            <div class="face f5">🌾</div>
+            <div class="face f6">🌍</div>
+          </div>
+        </div>
+      </div>
+      <div class="glass-card card">
+        <h3>一个方块，无限可能</h3>
+        <p style="margin-top:10px; color:#d7e6d9; line-height:1.8;">
+          整个世界由一个个方块拼成：山是方块、树是方块、连动物也是方块。<br><br>
+          你可以挖掉方块、重新摆放，搭出房子、城堡、农场，甚至红石机关。没有固定通关路线，想怎么玩就怎么玩。<br><br>
+          支持单人生存，也可以和朋友联机，一起在夜里守家、白天探险。
+        </p>
+      </div>
+    </div>
+    <p class="cube-tip" id="cube-tip">点击左侧大方块，它就会摇动一下</p>
+  </section>
+
+  <!-- ===== 品牌 / 登录注册 ===== -->
+  <section id="brands" class="reveal">
+    <h2 class="sec-title" style="text-align:center">支持平台与账号</h2>
+    <div class="brand-bar">
+      <div class="brand">🖥️ Windows</div>
+      <div class="brand">📱 手机 / 平板</div>
+      <div class="brand">🎮 游戏主机</div>
+      <div class="brand">🌐 多人服务器</div>
+    </div>
+    <div class="auth-row">
+      <button class="auth-btn primary" onclick="openAuth('login')">登录</button>
+      <button class="auth-btn ghost" onclick="openAuth('register')">注册</button>
+    </div>
+  </section>
+
+  <!-- ===== 论坛讨论 ===== -->
+  <section id="forum" class="reveal">
+    <h2 class="sec-title">论坛讨论</h2>
+    <p class="sec-desc">在这里搜索别人的讨论，也可以自己发一个新话题和大家交流。</p>
+    <div class="forum-box glass-card">
+      <div class="forum-top">
+        <input type="text" id="forum-search" placeholder="搜索讨论标题、内容或标签…" oninput="renderPosts()">
+      </div>
+      <div class="post-form">
+        <input type="text" id="post-title" placeholder="帖子标题，例如：新手第一晚该怎么过？" maxlength="40">
+        <textarea id="post-body" placeholder="说说你想讨论的内容…" maxlength="500"></textarea>
+        <button onclick="addPost()">发布讨论</button>
+      </div>
+      <div class="post-list" id="post-list"></div>
+    </div>
+  </section>
+
+  <!-- ===== 下载（需登录）：启动器 + 组件并排 ===== -->
+  <section id="download" class="download reveal">
+    <h2 class="sec-title" style="text-align:center">下载我的世界</h2>
+    <p class="sec-desc" style="margin:0 auto">需先登录账号，登录后即可下载启动器与必要组件。</p>
+    <div class="download-grid">
+      <div class="download-box glass-card">
+        <h3>Axolotl Launcher 1.11.6</h3>
+        <p>启动器安装包 · Windows 64 位</p>
+        <button class="dl-btn locked" id="dl-btn" onclick="tryDownload('launcher')">登录后下载</button>
+        <div class="dl-note" id="dl-note">未登录状态下无法下载，请先登录</div>
+      </div>
+      <div class="download-box glass-card">
+        <h3>游戏必备组件包</h3>
+        <p>运行库 · 依赖组件 · 一次性安装</p>
+        <button class="dl-btn locked" id="lib-btn" onclick="tryDownload('lib')">登录后下载</button>
+        <div class="dl-note" id="lib-note">未登录状态下无法下载，请先登录</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>本页面为演示页面，下载链接指向第三方安装包与组件包。</footer>
+
+  <!-- ===== 登录 / 注册弹窗 ===== -->
+  <div class="modal-mask" id="auth-mask">
+    <div class="modal">
+      <h3 id="auth-title">登录</h3>
+      <div class="field">
+        <label>用户名</label>
+        <input type="text" id="auth-name" placeholder="请输入用户名" maxlength="20">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" id="auth-pass" placeholder="请输入密码" maxlength="30">
+      </div>
+      <div class="m-tip" id="auth-tip"></div>
+      <div class="m-actions">
+        <button class="m-ghost" onclick="closeAuth()">取消</button>
+        <button class="m-primary" id="auth-ok" onclick="submitAuth()">确认</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // 滚动渐入
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){ if (en.isIntersecting) en.target.classList.add("on"); });
+  }, { threshold: 0.15 });
+  document.querySelectorAll(".reveal").forEach(function(el){ io.observe(el); });
+
+  // ===== 登录状态 =====
+  var isLogin = false;
+  var currentUser = "";
+  var pendingAfterLogin = false;
+  var DOWNLOAD_URL = "https://dist.axlmc.org/dist/1.11.6/Axolotl_Launcher_1.11.6_x64_modern-setup.exe";
+  var LIB_URL = "https://silver.yukaidi.com/s/YYQmUJ";
+
+  function refreshDownload() {
+    var btn = document.getElementById("dl-btn"), note = document.getElementById("dl-note");
+    var libBtn = document.getElementById("lib-btn"), libNote = document.getElementById("lib-note");
+    if (isLogin) {
+      btn.classList.remove("locked"); btn.textContent = "立即下载";
+      note.textContent = "点击后浏览器将自动开始下载该安装包";
+      libBtn.classList.remove("locked"); libBtn.textContent = "下载组件";
+      libNote.textContent = "点击后跳转到组件下载页面";
+    } else {
+      btn.classList.add("locked"); btn.textContent = "登录后下载";
+      note.textContent = "未登录状态下无法下载，请先登录";
+      libBtn.classList.add("locked"); libBtn.textContent = "登录后下载";
+      libNote.textContent = "未登录状态下无法下载，请先登录";
+    }
+    document.getElementById("nav-user").textContent = isLogin ? "👤 " + currentUser : "未登录";
+  }
+
+  function tryDownload(which) {
+    if (!isLogin) { pendingAfterLogin = which; openAuth("login"); return; }
+    window.location.href = which === "lib" ? LIB_URL : DOWNLOAD_URL;
+  }
+
+  // ===== 登录 / 注册弹窗 =====
+  var authMode = "login";
+  function openAuth(mode) {
+    authMode = mode;
+    document.getElementById("auth-title").textContent = mode === "login" ? "登录" : "注册";
+    document.getElementById("auth-ok").textContent = mode === "login" ? "登录" : "注册";
+    document.getElementById("auth-tip").textContent = "";
+    document.getElementById("auth-name").value = "";
+    document.getElementById("auth-pass").value = "";
+    document.getElementById("auth-mask").classList.add("show");
+  }
+  function closeAuth() { document.getElementById("auth-mask").classList.remove("show"); pendingAfterLogin = false; }
+  function submitAuth() {
+    var name = document.getElementById("auth-name").value.trim();
+    var pass = document.getElementById("auth-pass").value.trim();
+    var tip = document.getElementById("auth-tip");
+    if (!name) { tip.textContent = "请输入用户名"; return; }
+    if (!pass) { tip.textContent = "请输入密码"; return; }
+    isLogin = true; currentUser = name;
+    tip.textContent = authMode === "login" ? "✅ 登录成功，欢迎回来，" + name : "✅ 注册成功，已自动登录，" + name;
+    var need = pendingAfterLogin;
+    refreshDownload();
+    setTimeout(function(){
+      closeAuth();
+      if (need === "launcher") window.location.href = DOWNLOAD_URL;
+      else if (need === "lib") window.location.href = LIB_URL;
+    }, 1000);
+  }
+  document.getElementById("auth-mask").addEventListener("click", function(e){ if (e.target === this) closeAuth(); });
+
+  // ===== 大方块摇动 =====
+  function shakeCube() {
+    var cube = document.getElementById("cube");
+    cube.classList.remove("shake");
+    void cube.offsetWidth; // 重置动画
+    cube.classList.add("shake");
+    document.getElementById("cube-tip").textContent = "🫨 方块摇起来啦！再点一次还能摇";
+  }
+
+  // ===== 顶部搜索 =====
+  function doSearch() {
+    var kw = document.getElementById("search-input").value.trim().toLowerCase();
+    var cards = document.querySelectorAll("#card-grid .card");
+    var hit = 0;
+    cards.forEach(function(c){
+      var text = (c.dataset.key + " " + c.innerText).toLowerCase();
+      var show = !kw || text.indexOf(kw) >= 0;
+      c.style.display = show ? "" : "none";
+      if (show) hit++;
+    });
+    document.getElementById("search-tip").textContent = kw ? ("找到 " + hit + " 条相关内容：" + kw) : "";
+  }
+
+  // ===== 论坛 =====
+  var posts = [
+    { title: "新手第一晚该怎么过？", body: "刚进世界天就黑了，怪很多，大家第一晚是挖洞躲起来还是直接盖房子？", author: "Steve", time: "刚刚", tags: ["新手", "生存"] },
+    { title: "钻石一般在几层能挖到？", body: "我一直在 11 层左右挖，遇到过好几次钻石，你们觉得哪个层数最多？", author: "Alex", time: "5 分钟前", tags: ["挖矿", "钻石"] },
+    { title: "分享一个自动小麦农场", body: "用水流收庄稼，接红石漏斗，省得自己手动收，想要教程的回帖。", author: "农场主", time: "1 小时前", tags: ["红石", "农场"] }
+  ];
+  function renderPosts() {
+    var kw = document.getElementById("forum-search").value.trim().toLowerCase();
+    var list = document.getElementById("post-list");
+    var filtered = posts.filter(function(p){
+      var text = (p.title + " " + p.body + " " + p.tags.join(" ")).toLowerCase();
+      return !kw || text.indexOf(kw) >= 0;
+    });
+    if (!filtered.length) {
+      list.innerHTML = '<div class="forum-empty">没有找到相关讨论，换个关键词，或在上面发一个新话题吧</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(function(p){
+      return '<div class="post">' +
+        '<div class="p-head"><span class="p-title">' + esc(p.title) + '</span>' +
+        '<span class="p-meta">' + esc(p.author) + " · " + esc(p.time) + '</span></div>' +
+        '<div class="p-body">' + esc(p.body) + '</div>' +
+        '<div class="p-tags">' + p.tags.map(function(t){ return "<span>#" + esc(t) + "</span>"; }).join("") + '</div>' +
+      '</div>';
+    }).join("");
+  }
+  function addPost() {
+    var title = document.getElementById("post-title").value.trim();
+    var body = document.getElementById("post-body").value.trim();
+    if (!title || !body) { alert("标题和内容都要填哦"); return; }
+    var author = isLogin ? currentUser : "匿名玩家";
+    posts.unshift({ title: title, body: body, author: author, time: "刚刚", tags: ["新话题"] });
+    document.getElementById("post-title").value = "";
+    document.getElementById("post-body").value = "";
+    renderPosts();
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  renderPosts();
+  refreshDownload();
+</script>
+</body>
+</html>
